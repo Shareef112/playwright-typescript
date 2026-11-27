@@ -2,6 +2,9 @@
 
 pipeline {
   agent any
+  tools {
+    nodejs 'Node26'
+  }
   options {
     timestamps()
   }

@@ -1,0 +1,44 @@
+# =============================================================================
+# Docker Compose — Playwright + TypeScript Automation Framework
+# =============================================================================
+# Usage:
+#   docker compose build                          # Build the image
+#   docker compose run --rm playwright-tests      # Run all configured tests (QA)
+#   docker compose run --rm playwright-tests npm run test:qa
+#   docker compose run --rm playwright-tests npm run test:lab  # Requires API_* values in env/.env.lab
+#   docker compose run --rm playwright-tests npm run test:api
+#   docker compose run --rm playwright-tests npm run test:api:smoke
+#
+# Run a specific project or pass Playwright arguments:
+#   docker compose run --rm playwright-tests npx playwright test --project=api
+#   docker compose run --rm playwright-tests npx playwright test --project=chromium --workers=2
+#
+# View the saved HTML report:
+#   docker compose run --rm -p 9323:9323 playwright-tests npm run report -- --host 0.0.0.0
+
+# =============================================================================
+
+services:
+  playwright-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: playwright-awsomeqa
+    container_name: playwright-awsomeqa-tests
+    working_dir: /app
+    environment:
+      CI: "1"
+      TEST_ENV: qa
+    volumes:
+      # Mount the project root so code changes are reflected without rebuilds
+      - .:/app
+      # Preserve the container's node_modules (bind mount would shadow it)
+      - /app/node_modules
+      # Persist reports and artifacts on the host
+      - ./reports:/app/reports
+      - ./custom-report:/app/custom-report
+      - ./test-results:/app/test-results
+      - ./playwright-report:/app/playwright-report
+    command: ["npx", "playwright", "test"]
+    stdin_open: true
+    tty: true

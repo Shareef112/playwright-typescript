@@ -1,0 +1,113 @@
+// Declarative Jenkins pipeline for Linux/Docker build agents.
+
+pipeline {
+  agent any
+  options {
+    timestamps()
+  }
+  parameters {
+    choice(
+      name: 'TEST_SUITE',
+      choices: ['test:qa', 'test:api', 'test:api:smoke'],
+      description: 'Select an npm test script'
+    )
+    choice(
+      name: 'BROWSER',
+      choices: ['chromium', 'firefox', 'webkit'],
+      description: 'Browser project for UI suites; ignored for API suites'
+    )
+    choice(
+      name: 'MODE',
+      choices: ['headless', 'headed'],
+      description: 'Run UI tests in headless or headed mode'
+    )
+    string(
+      name: 'NOTIFICATION_EMAIL',
+      defaultValue: '',
+      description: 'Optional email recipient for the build report'
+    )
+  }
+  environment {
+    NODE_ENV = 'test'
+    CI = '1'
+  }
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+    stage('Install Dependencies') {
+      steps {
+        sh 'npm ci'
+      }
+    }
+    stage('Install Playwright Browsers') {
+      steps {
+        sh 'npx playwright install --with-deps'
+      }
+    }
+    stage('Run Playwright Tests') {
+      steps {
+        script {
+          def suite = params.TEST_SUITE
+          def apiSuite = suite in ['test:api', 'test:api:smoke']
+          def cliArgs = []
+
+          // API npm scripts select the API project themselves.
+          if (!apiSuite) {
+            cliArgs << "--project=${params.BROWSER}"
+            if (params.MODE == 'headed') {
+              cliArgs << '--headed'
+            }
+          }
+
+          def command = "npm run ${suite}"
+          if (cliArgs) {
+            command += " -- ${cliArgs.join(' ')}"
+          }
+          sh command
+        }
+      }
+    }
+  }
+  post {
+    always {
+      archiveArtifacts(
+        artifacts: 'playwright-report/**,reports/**,test-results/**',
+        allowEmptyArchive: true
+      )
+      junit testResults: 'reports/results.xml', allowEmptyResults: true
+      publishHTML([
+        allowMissing: true,
+        alwaysLinkToLastBuild: true,
+        keepAll: true,
+        reportDir: 'playwright-report',
+        reportFiles: 'index.html',
+        reportName: 'Playwright HTML Report'
+      ])
+      script {
+        def recipient = params.NOTIFICATION_EMAIL?.trim()
+        if (recipient) {
+          emailext(
+            subject: "Jenkins Build: ${env.JOB_NAME} #${env.BUILD_NUMBER} - ${currentBuild.currentResult}",
+            body: """
+              <h2>Playwright Test Execution Report</h2>
+              <p><b>Job:</b> ${env.JOB_NAME}</p>
+              <p><b>Build:</b> #${env.BUILD_NUMBER}</p>
+              <p><b>Status:</b> ${currentBuild.currentResult}</p>
+              <p><b>Test Suite:</b> ${params.TEST_SUITE}</p>
+              <p><b>Browser:</b> ${params.BROWSER}</p>
+              <p><a href="${env.BUILD_URL}">Open Jenkins Build</a></p>
+              <p><a href="${env.BUILD_URL}artifact/playwright-report/index.html">Open Playwright HTML Report</a></p>
+            """,
+            to: recipient,
+            mimeType: 'text/html'
+          )
+        } else {
+          echo 'Email notification skipped because NOTIFICATION_EMAIL is empty.'
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,73 @@
+// Jenkins pipeline that builds and runs the Playwright Docker Compose service.
+
+pipeline {
+  agent any
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+  }
+  parameters {
+    choice(
+      name: 'TEST_SUITE',
+      choices: ['test:qa', 'test:api', 'test:api:smoke'],
+      description: 'Select an npm test script'
+    )
+    choice(
+      name: 'BROWSER',
+      choices: ['chromium', 'firefox', 'webkit'],
+      description: 'Browser project for the QA UI suite; ignored for API suites'
+    )
+  }
+  environment {
+    CI = '1'
+  }
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+    stage('Validate Docker Compose') {
+      steps {
+        sh 'docker compose config --quiet'
+      }
+    }
+    stage('Build Playwright Image') {
+      steps {
+        sh 'docker compose build playwright-tests'
+      }
+    }
+    stage('Run Playwright Tests') {
+      steps {
+        script {
+          def suite = params.TEST_SUITE
+          def apiSuite = suite in ['test:api', 'test:api:smoke']
+          def command = "docker compose run --rm playwright-tests npm run ${suite}"
+
+          if (!apiSuite) {
+            command += " -- --project=${params.BROWSER}"
+          }
+          sh command
+        }
+      }
+    }
+  }
+  post {
+    always {
+      archiveArtifacts(
+        artifacts: 'playwright-report/**,reports/**,test-results/**',
+        allowEmptyArchive: true
+      )
+      junit testResults: 'reports/results.xml', allowEmptyResults: true
+      publishHTML([
+        allowMissing: true,
+        alwaysLinkToLastBuild: true,
+        keepAll: true,
+        reportDir: 'playwright-report',
+        reportFiles: 'index.html',
+        reportName: 'Playwright HTML Report'
+      ])
+      sh 'docker compose down --remove-orphans'
+    }
+  }
+}

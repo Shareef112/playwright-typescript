@@ -1,0 +1,32 @@
+[
+  {
+    "testName": "Valid login",
+    "email": "aa@bb.com",
+    "password": "aaaa",
+    "expected": "success"
+  },
+  {
+    "testName": "Invalid login",
+    "email": "abcxyz@xyz.com",
+    "password": "abcxyx",
+    "expected": " Warning: No match for E-Mail Address and/or Password."
+  },
+  {
+    "testName": "Invalid login",
+    "email": " ",
+    "password": "abcxyx",
+    "expected": " Warning: No match for E-Mail Address and/or Password."
+  },
+  {
+    "testName": "Invalid login",
+    "email": "abcxyz@xyz.com",
+    "password": " ",
+    "expected": "Warning: Your account has exceeded allowed number of login attempts. Please try again in 1 hour."
+  },
+  {
+    "testName": "Invalid login",
+    "email": " ",
+    "password": " ",
+    "expected": "Warning: Your account has exceeded allowed number of login attempts. Please try again in 1 hour."
+  }
+]

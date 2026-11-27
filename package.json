@@ -1,0 +1,29 @@
+{
+  "name": "playwright_ts",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test:api": "playwright test --project=api",
+    "test:api:smoke": "playwright test --project=api --grep @smoke",
+    "test:lab": "cross-env TEST_ENV=lab npx playwright test",
+    "test:qa": "cross-env TEST_ENV=qa npx playwright test",
+     "report": "playwright show-report"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.6.6",
+    "cross-env": "^10.1.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "dotenv": "^18.0.10",
+    "electron": "^45.4.1",
+    "zod": "^4.6.7"
+  }
+}
